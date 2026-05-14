@@ -2,9 +2,9 @@ import os
 import asyncio
 from textual.app import App, ComposeResult
 from textual.containers import Container, Horizontal, Vertical
-from textual.widgets import Header, Footer, Button, DataTable, ProgressBar, Label, Static, Input
-from textual.screen import Screen
-from textual import work
+from textual.widgets import Header, Footer, Button, DataTable, ProgressBar, Label, Static, Input, DirectoryTree
+from textual.screen import Screen, ModalScreen
+from textual import work, on
 
 try:
     from textual_plotext import PlotextPlot
@@ -23,26 +23,56 @@ ICON_CHART = "📈"
 ICON_SAVE = "💎"
 ICON_WARN = "⚠️"
 
+class FilePickerModal(ModalScreen[str]):
+    def __init__(self, path: str = ".", **kwargs):
+        super().__init__(**kwargs)
+        self.path = path
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="picker-dialog"):
+            yield Label("Select a statement file (.csv or .pdf)", classes="dialog-title")
+            yield DirectoryTree(self.path, id="tree")
+            yield Button("Cancel", variant="error", id="cancel-btn")
+
+    def on_directory_tree_file_selected(self, event: DirectoryTree.FileSelected) -> None:
+        if event.path.is_file() and event.path.suffix.lower() in [".csv", ".pdf"]:
+            self.dismiss(str(event.path))
+        else:
+            self.app.notify("Please select a .csv or .pdf file", severity="error")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "cancel-btn":
+            self.dismiss(None)
+
 class LoadingScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="loading-container", classes="centered"):
             yield Label(f"{ICON_CHART} RupeeFlow AI Initialization", id="title")
-            yield Input(placeholder="Enter path to CSV or PDF (e.g. data/statement.csv)", id="file-input")
-            yield Button("Analyze Wealth", variant="success", id="start-btn")
+            with Horizontal(id="file-picker-container"):
+                yield Button("Browse File...", variant="primary", id="browse-btn")
+                yield Label("No file selected", id="selected-file-label")
+            yield Button("Analyze Wealth", variant="success", id="start-btn", disabled=True)
             yield ProgressBar(total=100, show_eta=False, id="progress-bar")
             yield Label("Waiting for input...", id="status-label")
         yield Footer()
 
-    async def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "start-btn":
-            file_input = self.query_one("#file-input", Input).value
-            if not file_input or not os.path.exists(file_input):
-                self.query_one("#status-label", Label).update(f"{ICON_WARN} File not found!")
-                return
-            
+    @on(Button.Pressed, "#browse-btn")
+    def browse_file(self):
+        def set_file(path: str | None) -> None:
+            if path:
+                self.selected_file = path
+                self.query_one("#selected-file-label", Label).update(f"Selected: {os.path.basename(path)}")
+                self.query_one("#start-btn", Button).disabled = False
+
+        self.app.push_screen(FilePickerModal("."), set_file)
+
+    @on(Button.Pressed, "#start-btn")
+    def start_analysis(self) -> None:
+        if hasattr(self, 'selected_file'):
             self.query_one("#start-btn").disabled = True
-            self.run_analysis(file_input)
+            self.query_one("#browse-btn").disabled = True
+            self.run_analysis(self.selected_file)
 
     @work(exclusive=True)
     async def run_analysis(self, filepath: str) -> None:
@@ -152,9 +182,31 @@ class RupeeFlowApp(App):
         text-style: bold;
         margin-bottom: 2;
     }
-    #file-input {
-        width: 60;
+    FilePickerModal {
+        align: center middle;
+    }
+    #picker-dialog {
+        width: 60%;
+        height: 80%;
+        border: thick $background 80%;
+        background: $surface;
+        padding: 1;
+    }
+    .dialog-title {
+        text-style: bold;
         margin-bottom: 1;
+    }
+    #file-picker-container {
+        height: 3;
+        align: center middle;
+        margin-bottom: 1;
+    }
+    #browse-btn {
+        margin-right: 2;
+    }
+    #selected-file-label {
+        content-align: center middle;
+        height: 100%;
     }
     #start-btn {
         margin-bottom: 2;

@@ -1,0 +1,9 @@
+textual>=0.50.0
+textual-plotext>=0.2.1
+plotext>=5.2.8
+pandas>=2.0.0
+pymupdf4llm>=0.0.1
+google-cloud-aiplatform>=1.40.0
+python-dotenv>=1.0.0
+black
+isort

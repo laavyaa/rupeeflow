@@ -49,29 +49,29 @@ class LoadingScreen(Screen):
         status = self.query_one("#status-label", Label)
         progress = self.query_one("#progress-bar", ProgressBar)
         
-        self.app.call_from_thread(status.update, "Parsing file...")
-        self.app.call_from_thread(progress.advance, 20)
+        status.update("Parsing file...")
+        progress.advance(20)
         
         transactions = await asyncio.to_thread(ingest_file, filepath)
         if not transactions:
-            self.app.call_from_thread(status.update, f"{ICON_WARN} No transactions found or error parsing.")
-            self.app.call_from_thread(self.query_one("#start-btn").update, disabled=False)
+            status.update(f"{ICON_WARN} No transactions found or error parsing.")
+            self.query_one("#start-btn").disabled = False
             return
 
-        self.app.call_from_thread(status.update, "AI Categorization (Batching)...")
-        self.app.call_from_thread(progress.advance, 30)
+        status.update("AI Categorization (Batching)...")
+        progress.advance(30)
         
         await process_transactions(transactions)
         
-        self.app.call_from_thread(status.update, "Calculating Wealth Opportunities...")
-        self.app.call_from_thread(progress.advance, 40)
+        status.update("Calculating Wealth Opportunities...")
+        progress.advance(40)
         
         analysis = await asyncio.to_thread(analyze_transactions, transactions)
         
-        self.app.call_from_thread(progress.advance, 10)
-        self.app.call_from_thread(status.update, "Done!")
+        progress.advance(10)
+        status.update("Done!")
         
-        self.app.call_from_thread(self.app.show_dashboard, transactions, analysis)
+        self.app.show_dashboard(transactions, analysis)
 
 
 class BarChart(PlotextPlot):
@@ -150,7 +150,6 @@ class RupeeFlowApp(App):
     }
     #title {
         text-style: bold;
-        font-size: 20;
         margin-bottom: 2;
     }
     #file-input {

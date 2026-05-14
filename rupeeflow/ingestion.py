@@ -52,18 +52,18 @@ def ingest_pdf(filepath: str) -> list[Transaction]:
         return []
         
     transactions = []
-    # Basic heuristic parsing for markdown table lines
-    # Look for patterns like DD/MM/YYYY | Description | Amount
-    # We will split by newlines and look for rows with a date and a number
     date_pattern = re.compile(r'\d{2}[/-]\d{2}[/-]\d{2,4}')
     
+    # We will try to find the amount in the 2nd to last or 3rd to last column to avoid balance,
+    # or better, just find the largest number that isn't the balance if we can't guess.
+    # Actually, a common pattern is [Date, Desc, ..., Debit, Credit, Balance]
+    
     for line in md_text.split('\n'):
-        if '|' in line:
+        if '|' in line and '---' not in line:
             parts = [p.strip() for p in line.split('|') if p.strip()]
             if not parts:
                 continue
             
-            # Find a date part
             date_part = None
             date_idx = -1
             for i, p in enumerate(parts):
@@ -73,23 +73,34 @@ def ingest_pdf(filepath: str) -> list[Transaction]:
                     break
             
             if date_part:
-                # Find an amount part (usually the last numeric part)
                 amt_val = None
-                for p in reversed(parts):
-                    clean_p = p.replace(',', '')
+                # Check parts after date for amounts. Usually Debit is before Credit and Balance.
+                # Let's collect all valid floats after the description.
+                floats = []
+                for p in parts[date_idx + 1:]:
+                    clean_p = p.replace(',', '').strip()
                     try:
-                        amt = float(clean_p)
-                        if amt > 0:
-                            amt_val = amt
-                            break
+                        if clean_p:
+                            floats.append(float(clean_p))
                     except ValueError:
                         continue
                 
+                # If we have at least one float, it's usually [Debit/Credit, Balance] or [Debit, Credit, Balance]
+                if floats:
+                    # Pick the first non-zero float. It's likely the transaction amount.
+                    for f in floats:
+                        if f > 0:
+                            amt_val = f
+                            break
+                
                 if amt_val:
-                    # Description is whatever is left, maybe right after date
                     desc = "Unknown"
                     if len(parts) > date_idx + 1:
-                        desc = parts[date_idx + 1]
+                        # Find the first non-numeric string after date to be the description
+                        for p in parts[date_idx + 1:]:
+                            if not p.replace(',', '').replace('.', '').isdigit():
+                                desc = p
+                                break
                     
                     transactions.append(Transaction(
                         date=parse_date(date_part),

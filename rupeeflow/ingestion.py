@@ -1,6 +1,7 @@
 import pandas as pd
 import pymupdf4llm
 import re
+import csv
 from datetime import datetime
 from rupeeflow.models import Transaction
 
@@ -13,30 +14,70 @@ def parse_date(date_str: str):
         return datetime.today().date()
 
 def ingest_csv(filepath: str) -> list[Transaction]:
-    # We will assume some common columns or do basic heuristics
-    df = pd.read_csv(filepath)
+    # 1. Find the actual table header. Bank CSVs often have 10-20 lines of meta-data at the top.
+    header_row_index = 0
+    with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
+        reader = csv.reader(f)
+        for i, row in enumerate(reader):
+            row_str = " ".join(row).lower()
+            # Look for common header keywords
+            if ("date" in row_str and 
+                ("description" in row_str or "narration" in row_str or "particulars" in row_str or "remarks" in row_str)):
+                header_row_index = i
+                break
+                
+    try:
+        # 2. Read with pandas, skipping the meta-data rows
+        df = pd.read_csv(filepath, skiprows=header_row_index, encoding='utf-8', on_bad_lines='skip')
+    except Exception as e:
+        print(f"Error reading CSV: {e}")
+        return []
+
     # Make column names lowercase for easier matching
     df.columns = [str(c).lower().strip() for c in df.columns]
     
     date_col = next((c for c in df.columns if 'date' in c), None)
-    desc_col = next((c for c in df.columns if 'narration' in c or 'description' in c or 'particulars' in c), None)
-    # HDFC might have withdrawal/deposit columns
-    amt_col = next((c for c in df.columns if 'amount' in c or 'withdrawal' in c or 'debit' in c), None)
+    desc_col = next((c for c in df.columns if 'narration' in c or 'description' in c or 'particulars' in c or 'remarks' in c), None)
     
-    if not (date_col and desc_col and amt_col):
-        # Fallback if names are weird
+    # HDFC might have withdrawal/deposit columns. ICICI uses debit/credit.
+    debit_col = next((c for c in df.columns if 'debit' in c or 'withdrawal' in c), None)
+    amt_col = next((c for c in df.columns if 'amount' in c), None)
+    
+    # Prioritize debit columns for spending, fallback to general amount
+    target_amt_col = debit_col if debit_col else amt_col
+    
+    if not (date_col and desc_col and target_amt_col):
+        # Fallback if names are completely unrecognized
         if len(df.columns) >= 3:
-            date_col, desc_col, amt_col = df.columns[0], df.columns[1], df.columns[2]
+            date_col, desc_col, target_amt_col = df.columns[0], df.columns[1], df.columns[2]
+        else:
+            return []
             
     transactions = []
     for _, row in df.iterrows():
         try:
-            amt = float(str(row[amt_col]).replace(',', ''))
-            if pd.isna(amt) or amt == 0:
+            raw_amt = str(row[target_amt_col])
+            if raw_amt.lower() in ['nan', 'none', '', 'null']:
+                continue
+                
+            # Strip currency symbols and commas (e.g., 'Rs. 1,000.50' -> '1000.50')
+            clean_amt = re.sub(r'[^\d.]', '', raw_amt)
+            if not clean_amt:
+                continue
+                
+            amt = float(clean_amt)
+            if amt <= 0:
                 continue
             
-            date_val = parse_date(str(row[date_col]))
+            raw_date = str(row[date_col])
+            if raw_date.lower() in ['nan', 'none', '', 'null']:
+                continue
+                
+            date_val = parse_date(raw_date)
+            
             desc = str(row[desc_col])
+            if desc.lower() in ['nan', 'none', '', 'null']:
+                desc = "Unknown"
             
             transactions.append(Transaction(date=date_val, raw_description=desc, amount=amt))
         except (ValueError, TypeError):

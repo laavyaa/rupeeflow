@@ -177,13 +177,16 @@ class RupeeFlowApp(App):
     .centered {
         align: center middle;
         height: 100%;
-        text-align: center;
+        width: 100%;
+    }
+    #loading-container > * {
+        width: 100%;
         content-align: center middle;
+        text-align: center;
     }
     #title {
         text-style: bold;
         margin-bottom: 2;
-        content-align: center middle;
     }
     FilePickerModal {
         align: center middle;

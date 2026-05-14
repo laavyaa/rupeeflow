@@ -65,7 +65,7 @@ class LoadingScreen(Screen):
                 self.query_one("#selected-file-label", Label).update(f"Selected: {os.path.basename(path)}")
                 self.query_one("#start-btn", Button).disabled = False
 
-        self.app.push_screen(FilePickerModal("."), set_file)
+        self.app.push_screen(FilePickerModal(os.path.expanduser("~")), set_file)
 
     @on(Button.Pressed, "#start-btn")
     def start_analysis(self) -> None:
@@ -177,10 +177,13 @@ class RupeeFlowApp(App):
     .centered {
         align: center middle;
         height: 100%;
+        text-align: center;
+        content-align: center middle;
     }
     #title {
         text-style: bold;
         margin-bottom: 2;
+        content-align: center middle;
     }
     FilePickerModal {
         align: center middle;
@@ -191,22 +194,33 @@ class RupeeFlowApp(App):
         border: thick $background 80%;
         background: $surface;
         padding: 1;
+        align: center top;
     }
     .dialog-title {
         text-style: bold;
         margin-bottom: 1;
+        content-align: center middle;
+        width: 100%;
+    }
+    #tree {
+        width: 100%;
+    }
+    #cancel-btn {
+        margin-top: 1;
     }
     #file-picker-container {
         height: 3;
         align: center middle;
         margin-bottom: 1;
+        width: 100%;
     }
     #browse-btn {
         margin-right: 2;
     }
     #selected-file-label {
-        content-align: center middle;
+        content-align: left middle;
         height: 100%;
+        width: 40;
     }
     #start-btn {
         margin-bottom: 2;
@@ -214,10 +228,15 @@ class RupeeFlowApp(App):
     #progress-bar {
         width: 60;
     }
+    #status-label {
+        content-align: center middle;
+        width: 100%;
+    }
     .box {
         height: 3;
         border: solid green;
         margin: 1;
+        align: center middle;
     }
     .stat {
         margin: 1;

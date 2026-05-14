@@ -2,8 +2,11 @@ import pandas as pd
 import pymupdf4llm
 import re
 import csv
+import json
 from datetime import datetime
 from rupeeflow.models import Transaction
+from rupeeflow.database import get_header_mapping, save_header_mapping
+from rupeeflow.ai_worker import identify_csv_columns_sync
 
 def parse_date(date_str: str):
     # Attempt simple parsing
@@ -14,49 +17,76 @@ def parse_date(date_str: str):
         return datetime.today().date()
 
 def ingest_csv(filepath: str) -> list[Transaction]:
-    # 1. Find the actual table header. Bank CSVs often have 10-20 lines of meta-data at the top.
     header_row_index = 0
+    header_string = ""
+    lines = []
+    
     with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
-        reader = csv.reader(f)
-        for i, row in enumerate(reader):
-            row_str = " ".join(row).lower()
-            # Look for common header keywords
-            if ("date" in row_str and 
-                ("description" in row_str or "narration" in row_str or "particulars" in row_str or "remarks" in row_str)):
+        lines = f.readlines()
+        
+    for i, line in enumerate(lines[:30]):
+        row_str = line.lower()
+        # Look for typical CSV header keywords in any configuration
+        if any(x in row_str for x in ['date', 'payee', 'amount', 'withdrawal', 'debit', 'description', 'narration', 'particulars']):
+            parts = line.split(',')
+            if len(parts) >= 3:
                 header_row_index = i
+                header_string = line.strip()
                 break
                 
+    if not header_string:
+        print("Could not detect header row.")
+        return []
+        
+    # Check if we have seen this CSV layout before
+    mapping_json = get_header_mapping(header_string)
+    if mapping_json:
+        mapping = json.loads(mapping_json)
+    else:
+        # Build snippet of header + ~10 rows
+        snippet = "".join(lines[header_row_index:header_row_index+10])
+        # Call Vertex AI (or mock fallback) to dynamically identify columns
+        mapping = identify_csv_columns_sync(snippet)
+        save_header_mapping(header_string, json.dumps(mapping))
+        
     try:
-        # 2. Read with pandas, skipping the meta-data rows
         df = pd.read_csv(filepath, skiprows=header_row_index, encoding='utf-8', on_bad_lines='skip')
     except Exception as e:
         print(f"Error reading CSV: {e}")
         return []
 
-    # Make column names lowercase for easier matching
-    df.columns = [str(c).lower().strip() for c in df.columns]
+    date_col = mapping.get('date_col')
+    desc_col = mapping.get('desc_col')
+    amt_col = mapping.get('amount_col')
+    type_col = mapping.get('type_col')
+    expense_indicator = mapping.get('expense_indicator')
     
-    date_col = next((c for c in df.columns if 'date' in c), None)
-    desc_col = next((c for c in df.columns if 'narration' in c or 'description' in c or 'particulars' in c or 'remarks' in c), None)
+    if not date_col or not desc_col or not amt_col:
+        print(f"Invalid mapping from LLM: {mapping}")
+        return []
+        
+    # Check if columns actually exist in the dataframe (case-insensitive fallback)
+    col_map = {str(c).strip().lower(): str(c) for c in df.columns}
     
-    # HDFC might have withdrawal/deposit columns. ICICI uses debit/credit.
-    debit_col = next((c for c in df.columns if 'debit' in c or 'withdrawal' in c), None)
-    amt_col = next((c for c in df.columns if 'amount' in c), None)
+    date_col_real = col_map.get(str(date_col).lower())
+    desc_col_real = col_map.get(str(desc_col).lower())
+    amt_col_real = col_map.get(str(amt_col).lower())
+    type_col_real = col_map.get(str(type_col).lower()) if type_col else None
     
-    # Prioritize debit columns for spending, fallback to general amount
-    target_amt_col = debit_col if debit_col else amt_col
-    
-    if not (date_col and desc_col and target_amt_col):
-        # Fallback if names are completely unrecognized
-        if len(df.columns) >= 3:
-            date_col, desc_col, target_amt_col = df.columns[0], df.columns[1], df.columns[2]
-        else:
-            return []
+    if not (date_col_real and desc_col_real and amt_col_real):
+        print("Mapped columns not found in dataframe!")
+        return []
             
     transactions = []
     for _, row in df.iterrows():
         try:
-            raw_amt = str(row[target_amt_col])
+            # Filter Income / Salary if type column is defined
+            if type_col_real and expense_indicator and pd.notna(row.get(type_col_real)):
+                val = str(row[type_col_real]).strip().lower()
+                if val != expense_indicator.strip().lower():
+                    continue
+                    
+            raw_amt = str(row.get(amt_col_real, ''))
             if raw_amt.lower() in ['nan', 'none', '', 'null']:
                 continue
                 
@@ -69,13 +99,13 @@ def ingest_csv(filepath: str) -> list[Transaction]:
             if amt <= 0:
                 continue
             
-            raw_date = str(row[date_col])
+            raw_date = str(row.get(date_col_real, ''))
             if raw_date.lower() in ['nan', 'none', '', 'null']:
                 continue
                 
             date_val = parse_date(raw_date)
             
-            desc = str(row[desc_col])
+            desc = str(row.get(desc_col_real, 'Unknown'))
             if desc.lower() in ['nan', 'none', '', 'null']:
                 desc = "Unknown"
             

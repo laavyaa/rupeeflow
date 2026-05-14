@@ -10,6 +10,76 @@ from vertexai.language_models import TextGenerationModel
 # Mock mode for testing without hitting Vertex API
 MOCK_MODE = os.getenv("MOCK_AI", "true").lower() == "true"
 
+def identify_csv_columns_sync(csv_snippet: str) -> dict:
+    """
+    Sends the CSV snippet to Vertex AI to dynamically identify the data columns.
+    Extracts Date, Description, Amount, and optionally Income/Expense Type.
+    """
+    if MOCK_MODE:
+        # Mock logic based on headers typically seen during tests
+        if "Payee" in csv_snippet:
+            return {
+                "date_col": "Date",
+                "desc_col": "Payee",
+                "amount_col": "Amount",
+                "type_col": "Type",
+                "expense_indicator": "Expense"
+            }
+        elif "Narration" in csv_snippet or "Particulars" in csv_snippet:
+            return {
+                "date_col": "Date",
+                "desc_col": "Narration" if "Narration" in csv_snippet else "Particulars",
+                "amount_col": "Withdrawal" if "Withdrawal" in csv_snippet else "Debit",
+                "type_col": None,
+                "expense_indicator": None
+            }
+        else:
+            return {
+                "date_col": "Date",
+                "desc_col": "Description",
+                "amount_col": "Amount",
+                "type_col": None,
+                "expense_indicator": None
+            }
+
+    try:
+        model = TextGenerationModel.from_pretrained("text-bison")
+        
+        prompt = (
+            "You are a financial data parser. I am providing you with the header and a few rows of a bank statement CSV.\n"
+            "Identify the exact column names used for Date, Merchant/Description, Amount, and optionally Income/Expense Type.\n"
+            "Return ONLY a valid JSON object with the following keys:\n"
+            "- 'date_col': string, exact header name for the transaction date.\n"
+            "- 'desc_col': string, exact header name for the merchant, description, payee, or narration.\n"
+            "- 'amount_col': string, exact header name for the transaction amount or debit amount.\n"
+            "- 'type_col': string or null, exact header name for transaction type (e.g., 'Type', 'Cr/Dr') if present.\n"
+            "- 'expense_indicator': string or null, the exact string value in type_col that indicates an expense (e.g., 'Expense', 'Dr', 'Debit'). Return null if type_col is null.\n\n"
+            f"CSV Snippet:\n{csv_snippet}\n"
+        )
+        
+        response = model.predict(prompt, temperature=0.1, max_output_tokens=512)
+        text = response.text.strip()
+        
+        # Strip markdown formatting if the model wraps it
+        if text.startswith('```json'):
+            text = text[7:]
+        if text.startswith('```'):
+            text = text[3:]
+        if text.endswith('```'):
+            text = text[:-3]
+            
+        return json.loads(text.strip())
+    except Exception as e:
+        print(f"Vertex AI Column Identification Error: {e}")
+        # Fallback to general defaults
+        return {
+            "date_col": "Date",
+            "desc_col": "Description",
+            "amount_col": "Amount",
+            "type_col": None,
+            "expense_indicator": None
+        }
+
 def parse_llm_response(response_text: str, total_requested: int) -> List[Tuple[str, str]]:
     """
     Parses LLM JSON response. Fallbacks to mock logic if parsing fails.

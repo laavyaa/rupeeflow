@@ -14,6 +14,12 @@ def init_db():
                 category TEXT
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS header_mapping_cache (
+                header_string TEXT PRIMARY KEY,
+                mapping_json TEXT
+            )
+        """)
         conn.commit()
 
 @contextmanager
@@ -35,5 +41,20 @@ def save_mapping(raw_description: str, clean_name: str, category: str):
         conn.execute(
             "INSERT OR REPLACE INTO semantic_cache (raw_description, clean_name, category) VALUES (?, ?, ?)",
             (raw_description, clean_name, category)
+        )
+        conn.commit()
+
+def get_header_mapping(header_string: str):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT mapping_json FROM header_mapping_cache WHERE header_string = ?", (header_string,))
+        res = cursor.fetchone()
+        return res[0] if res else None
+
+def save_header_mapping(header_string: str, mapping_json: str):
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO header_mapping_cache (header_string, mapping_json) VALUES (?, ?)",
+            (header_string, mapping_json)
         )
         conn.commit()

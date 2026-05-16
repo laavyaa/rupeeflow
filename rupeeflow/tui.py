@@ -102,10 +102,10 @@ class TransactionDetailModal(ModalScreen):
                 yield Label("Category:", classes="tx-label")
                 yield Label(self.tx.category or "Unknown", classes="tx-value")
 
-                yield Label("Clean Name:", classes="tx-label")
+                yield Label("Name:", classes="tx-label")
                 yield Label(self.tx.clean_name or "N/A", classes="tx-value")
 
-            yield Label("Raw Description:", classes="tx-label", id="raw-desc-label")
+            yield Label("Description:", classes="tx-label", id="raw-desc-label")
             yield Label(self.tx.raw_description, id="raw-desc-value")
 
             with Horizontal(id="tx-btn-container"):

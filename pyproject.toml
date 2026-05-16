@@ -30,3 +30,17 @@ profile = "black"
 line_length = 100
 multi_line_output = 3
 include_trailing_comma = true
+
+[project.scripts]
+start = "rupeeflow.tui:main"
+rupeeflow = "rupeeflow.tui:main"
+
+[tool.uv]
+package = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rupeeflow"]

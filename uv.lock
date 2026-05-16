@@ -1803,7 +1803,7 @@ wheels = [
 [[package]]
 name = "rupeeflow-ai"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "google-cloud-aiplatform", version = "1.148.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
     { name = "google-cloud-aiplatform", version = "1.152.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },

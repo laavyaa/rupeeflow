@@ -644,6 +644,10 @@ class RupeeFlowApp(App):
         self.push_screen(TransactionDetailModal(tx))
 
 
-if __name__ == "__main__":
+def main():
     app = RupeeFlowApp()
     app.run()
+
+
+if __name__ == "__main__":
+    main()

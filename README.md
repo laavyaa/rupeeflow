@@ -2,8 +2,11 @@
 
 Transform the "noise" of high-frequency Indian UPI transactions into actionable wealth insights directly from your terminal.
 
-<!-- TODO: Insert Demo Video Here -->
-*Demo video coming soon...*
+### Demo
+https://github.com/user-attachments/assets/7a13e1ec-2dd4-4263-9711-9bc501d0d8ce
+
+### Demo Data
+https://github.com/user-attachments/assets/805c4e31-d733-48c8-b734-9abc6541bdeb
 
 ---
 

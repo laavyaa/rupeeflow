@@ -90,12 +90,11 @@ class TransactionDetailModal(ModalScreen):
         with Vertical(id="tx-modal"):
             yield Label("TRANSACTION DETAILS", classes="dialog-title")
             yield Label(f"Date: {self.tx.date}", classes="tx-detail")
-            yield Label(
-                f"Name: {self.tx.clean_name or self.tx.raw_description}",
-                classes="tx-detail",
-            )
-            yield Label(f"Category: {self.tx.category or 'Unknown'}", classes="tx-detail")
             yield Label(f"Amount: ₹{self.tx.amount:,.2f}", classes="tx-detail")
+            yield Label(f"Category: {self.tx.category or 'Unknown'}", classes="tx-detail")
+            yield Label("", classes="tx-detail")
+            yield Label(f"Clean Name: {self.tx.clean_name or 'N/A'}", classes="tx-detail")
+            yield Label(f"Raw Description:\n{self.tx.raw_description}", classes="tx-detail")
             yield Button("Close", variant="primary", id="close-tx-btn")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -147,7 +146,7 @@ class BarChart(Static):
             if bar_len == 0 and val > 0:
                 bar_len = 1
 
-            padded_label = f"{cat[:11]:<11}"
+            padded_label = f"{cat[:14]:<14}"
             val_str = f"₹{val/1000:.1f}k" if val >= 1000 else f"₹{val:.0f}"
             val_str = f"{val_str:>6}"
 

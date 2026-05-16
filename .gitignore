@@ -1,4 +1,5 @@
 venv/
+.venv/
 .env
 __pycache__/
 *.pyc
@@ -10,3 +11,14 @@ env/
 *.db
 .vscode/
 .idea/
+test-data/
+data/
+.ruff_cache/
+
+# Build assets
+build/
+dist/
+*.egg-info/
+
+# Text files
+*.txt

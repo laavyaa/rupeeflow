@@ -88,14 +88,28 @@ class TransactionDetailModal(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="tx-modal"):
-            yield Label("TRANSACTION DETAILS", classes="dialog-title")
-            yield Label(f"Date: {self.tx.date}", classes="tx-detail")
-            yield Label(f"Amount: ₹{self.tx.amount:,.2f}", classes="tx-detail")
-            yield Label(f"Category: {self.tx.category or 'Unknown'}", classes="tx-detail")
-            yield Label("", classes="tx-detail")
-            yield Label(f"Clean Name: {self.tx.clean_name or 'N/A'}", classes="tx-detail")
-            yield Label(f"Raw Description:\n{self.tx.raw_description}", classes="tx-detail")
-            yield Button("Close", variant="primary", id="close-tx-btn")
+            yield Label("TRANSACTION DETAILS", id="tx-dialog-title")
+
+            with Container(id="tx-details-grid"):
+                yield Label("Date:", classes="tx-label")
+                yield Label(str(self.tx.date), classes="tx-value")
+
+                yield Label("Amount:", classes="tx-label")
+                yield Label(
+                    f"{ICON_RUPEE}{self.tx.amount:,.2f}", classes="tx-value", id="tx-amount-val"
+                )
+
+                yield Label("Category:", classes="tx-label")
+                yield Label(self.tx.category or "Unknown", classes="tx-value")
+
+                yield Label("Clean Name:", classes="tx-label")
+                yield Label(self.tx.clean_name or "N/A", classes="tx-value")
+
+            yield Label("Raw Description:", classes="tx-label", id="raw-desc-label")
+            yield Label(self.tx.raw_description, id="raw-desc-value")
+
+            with Horizontal(id="tx-btn-container"):
+                yield Button("Close", variant="primary", id="close-tx-btn")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "close-tx-btn":
@@ -303,22 +317,66 @@ class RupeeFlowApp(App):
 
     /* Modal Inner Boxes */
     #tx-modal {
-        width: 40%;
-        min-width: 40;
-        max-width: 60;
+        width: 50%;
+        min-width: 50;
+        max-width: 80;
         height: auto;
         border: thick #336699;
         background: #1e1e1e;
         padding: 1 2;
-        content-align: center middle;
     }
-    .tx-detail {
+    #tx-dialog-title {
+        content-align: center middle;
+        width: 100%;
+        text-style: bold;
+        color: #00ffcc;
         margin-bottom: 1;
+        padding-bottom: 1;
+        border-bottom: solid #336699;
+    }
+    #tx-details-grid {
+        layout: grid;
+        grid-size: 2;
+        grid-columns: 1fr 3fr;
+        grid-gutter: 1 2;
+        height: auto;
+        margin-bottom: 1;
+    }
+    .tx-label {
+        color: #888888;
+        text-align: right;
+        text-style: bold;
+        width: 100%;
+    }
+    .tx-value {
         color: #ffffff;
+        width: 100%;
+    }
+    #tx-amount-val {
+        color: #00ffcc;
+        text-style: bold;
+    }
+    #raw-desc-label {
+        text-align: left;
+        margin-top: 1;
+        margin-bottom: 1;
+    }
+    #raw-desc-value {
+        color: #cccccc;
+        background: #111111;
+        padding: 1;
+        width: 100%;
+        border: round #336699;
+        height: auto;
+    }
+    #tx-btn-container {
+        align: center middle;
+        height: auto;
+        width: 100%;
+        margin-top: 1;
     }
     #close-tx-btn {
-        margin-top: 1;
-        width: 100%;
+        min-width: 16;
     }
     #picker-dialog {
         width: 60%;
